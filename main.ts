@@ -16,7 +16,7 @@
 // 19, 20, 19, 20, 20 moves, score 692,912 against the house baseline's 564,967.
 const NODES_PER_SIDE = 5000000;
 const NODES_FALLBACK = 50000000;
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FACES = 'URFDLB';
@@ -475,11 +475,17 @@ function solveCube(cube) {
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+// Parent guard (run 2026-11-29 22:52): only directories under /input are cubes — a stray file there used to
+// crash the whole run on a missing cube.txt instead of being skipped.
 for (const id of readdirSync(I).sort()) {
+  if (!lstatSync(join(I, id)).isDirectory()) continue;
   const cube = cubeFromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
   const moves = solveCube(cube);
   if (!cube.clone().apply(moves).isSolved()) throw new Error(`${id}: solution does not solve the cube`);
+  // Parent log (run 2026-11-29 22:52): one line per cube on stderr, so a local run shows progress and the
+  // solution length per cube instead of running silent for ~20 s.
+  console.error(`${id}: ${moves.length} moves`);
   mkdirSync(join(O, id), { recursive: true });
   writeFileSync(join(O, id, 'solution.txt'), moves.map(moveName).join(' ') + '\n');
 }
